@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - AI CRM</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div></div>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand">AI CRM</div>
+      <nav id="sidebar-nav"></nav>
+      <div id="role-badge" class="role-badge"></div>
+      <button id="logout-btn" class="btn btn-secondary logout-btn">Logout</button>
+    </aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Overview of ticket statistics</p>
+      </div>
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="chart-card">
+        <h3 style="margin-bottom:1rem">Tickets by Status</h3>
+        <canvas id="statusChart" width="400" height="300"></canvas>
+      </div>
+      <p style="margin-top:1.5rem">
+        <a href="/tickets.html" class="btn btn-primary">View All Tickets</a>
+      </p>
+    </main>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    if (!requireAuth()) throw new Error('auth');
+    renderSidebar('dashboard');
+
+    let chartInstance = null;
+
+    async function loadDashboard() {
+      const stats = await apiFetch('/api/dashboard/stats');
+      document.getElementById('stats-grid').innerHTML = `
+        <div class="stat-card"><div class="label">Total Tickets</div><div class="value">${stats.total_tickets}</div></div>
+        <div class="stat-card"><div class="label">Open / In Progress</div><div class="value">${stats.open_tickets}</div></div>
+        <div class="stat-card"><div class="label">Resolved</div><div class="value">${stats.resolved_tickets}</div></div>
+        <div class="stat-card critical"><div class="label">Critical</div><div class="value">${stats.critical_tickets}</div></div>
+      `;
+
+      const byStatus = stats.tickets_by_status;
+      const ctx = document.getElementById('statusChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Open', 'In Progress', 'Resolved', 'Closed'],
+          datasets: [{
+            data: [
+              byStatus.open || 0,
+              byStatus.in_progress || 0,
+              byStatus.resolved || 0,
+              byStatus.closed || 0,
+            ],
+            backgroundColor: ['#3b82f6', '#f59e0b', '#22c55e', '#94a3b8'],
+          }],
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } },
+      });
+    }
+
+    loadDashboard().catch(console.error);
+  </script>
+</body>
+</html>
